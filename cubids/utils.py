@@ -285,8 +285,13 @@ def _file_to_entity_set(filename):
     Field maps will have an extraneous "fmap" entity.
     >>> _file_to_entity_set("sub-01_ses-01_dir-AP_epi.nii.gz")
     'direction-AP_fmap-epi_session-01_suffix-epi'
+
+    BIDS URIs, as used in ``IntendedFor``, are supported too.
+    >>> _file_to_entity_set("bids::sub-01/func/sub-01_task-rest_bold.nii.gz")
+    'datatype-func_suffix-bold_task-rest'
     """
-    entities = parse_file_entities(str(filename))
+    # pybids would take the "bids::" prefix for a filesystem protocol
+    entities = parse_file_entities(str(filename).removeprefix("bids::"))
     return _entities_to_entity_set(entities)
 
 

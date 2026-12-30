@@ -1292,7 +1292,11 @@ class CuBIDS:
 
             if intentions is not None:
                 for intended_for in intentions:
-                    full_path = Path(self.path) / subject_prefix / intended_for
+                    if intended_for.startswith("bids::"):
+                        # BIDS URIs are relative to the dataset root
+                        full_path = Path(self.path) / intended_for.removeprefix("bids::")
+                    else:
+                        full_path = Path(self.path) / subject_prefix / intended_for
                     files_to_fmaps[str(full_path)].append(fmap_file)
 
             # fmap file detected, no intended for found
