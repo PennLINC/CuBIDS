@@ -1,5 +1,7 @@
 """Unit tests for the CuBIDS class in the CuBIDS package."""
 
+from pathlib import Path
+
 import pandas as pd
 import pytest
 
@@ -502,3 +504,37 @@ def _test_get_entity_value(cubids_instance):
     key = "subject"
     key_name = cubids_instance.get_entity_value(path, key)
     assert isinstance(key_name, (str, type(None)))
+
+
+@pytest.mark.parametrize(
+    "skeleton_name",
+    [
+        "skeleton_apply_longitudinal_realistic.yml",
+        "skeleton_apply_cross_sectional_realistic.yml",
+    ],
+)
+def test_group_intendedfor_styles(tmp_path, build_bids_dataset, skeleton_name):
+    """Grouping gives the same result for relative paths and BIDS URIs."""
+    summaries = {}
+    for mode in ("relative_path", "bids_uri"):
+        bids_dir = build_bids_dataset(
+            tmp_path=tmp_path,
+            dataset_name=mode,
+            skeleton_name=skeleton_name,
+            intended_for_mode=mode,
+        )
+        bod = CuBIDS(str(bids_dir))
+        bod.get_tsvs("v0")
+        summaries[mode] = pd.read_csv(bids_dir / "code/CuBIDS/v0_summary.tsv", sep="\t")
+
+        # every IntendedFor entry points to a file in the dataset
+        lookup = bod.get_fieldmap_lookup()
+        assert lookup
+        assert all(Path(target).is_file() for target in lookup)
+
+    summary = summaries["bids_uri"]
+    is_fmap = summary["EntitySet"].str.contains("fmap-epi")
+    assert is_fmap.any()
+    assert summary.loc[is_fmap, "UsedAsFieldmap"].all()
+    assert summary.loc[~is_fmap, "HasFieldmap"].any()
+    pd.testing.assert_frame_equal(summary, summaries["relative_path"])
